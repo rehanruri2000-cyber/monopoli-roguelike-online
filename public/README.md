@@ -1,0 +1,423 @@
+# Welcome to 141 Monopoli — V17
+
+## Project structure
+- `server.js` — Express + Socket.IO multiplayer server and PostgreSQL persistence.
+- `package.json` — Node.js dependencies (`express`, `socket.io`, `pg`).
+- `public/index.html` — game client.
+- `public/world-map.webp` — world map background.
+
+## V13 changes
+### Persistent multiplayer sessions
+- Room, player profiles, reconnect tokens, game snapshot and game history are stored in PostgreSQL.
+- Browser refresh automatically resumes the last room on the same browser using a reconnect token in local storage.
+- Host and Guest can reconnect without resetting their player index.
+- The Host role is retained across refresh/reconnect.
+- Snapshots include player cash, position, owned territories, levels, skills, turn, dice, pending actions and history.
+- Server automatically creates the `monopoli_rooms` table.
+
+### Scroll performance
+- Removed the fixed world-map background attachment, a common cause of repaint jank while scrolling.
+- Disabled backdrop blur on overlays.
+- Reduced heavy panel shadows and tile hover repaint effects.
+- Added reduced-motion support.
+
+## Run locally
+1. Install Node.js 20 or newer.
+2. Run `npm install`.
+3. Run `npm start`.
+4. Open `http://localhost:3000`.
+
+Without `DATABASE_URL`, the server still runs, but room data is memory-only and will be lost when the server restarts.
+
+## Enable permanent storage on Railway
+1. In the same Railway project, add a **PostgreSQL** service.
+2. Open the web app service → **Variables**.
+3. Add `DATABASE_URL` as a reference to the PostgreSQL service's `DATABASE_URL` variable. In Railway's reference picker, select the database service and its `DATABASE_URL` variable (the expression commonly looks like `${{Postgres.DATABASE_URL}}`; use your actual service name).
+4. Deploy/redeploy the web service.
+5. Open `https://YOUR-APP-DOMAIN/health`. The response should include `"database":"configured"`.
+6. Create a test room, refresh both Host and Guest, then verify both reconnect to the same game.
+
+The app creates its table automatically. Keep the PostgreSQL service/volume to retain saved games.
+
+## Deploy from GitHub
+Upload all files and folders in this project to the repository connected to Railway. Do not move `index.html` or `world-map.webp` out of `public/`.
+
+## V14 — Skill Cards
+- **Eternal Human**: when GP reaches 0 or below, converts all owned spaces (properties, portals and utilities) into 25% of their purchase price and returns them to neutral.
+- **Eldritch Blast**: push a selected opponent forward by one tile; the destination tile effect resolves.
+- **Cunning Action**: after the normal roll, make one additional movement roll; cannot acquire a territory from that extra roll.
+- **Intimidation Aura**: passive 10% purchase discount per card, stacking up to 90%.
+- **Opurtunis**: move forward to the nearest Chance tile; passing START still grants salary and a random Skill card.
+- **Dispel Magic**: blocks one incoming targeted Skill effect.
+- **Time Rewind**: return a selected opponent to the position they occupied at the start of their most recent turn.
+
+
+## V16 — Skill Library dan Buff Kerajaan Terbaru
+- Added a dedicated **Library Skill** button in the Skill & Kartu Pemain panel.
+- The library lists every Skill card available in the current game, not only cards in the active player's hand.
+- Search by card name or description/effect.
+- Filter cards by Active and Passive.
+- Each entry displays the full card description and its type.
+
+
+## V16 — Buff Kerajaan
+- Sriwulan: Kota Pemancing; saat lawan berhenti di Sriwulan Level 5, pemilik memilih pemain yang dipancing. Pemain pilihan membayar sewa; jika pemilik dipilih, pemain awal membayar 5× sewa.
+- Targon: Celestial Blessing; setiap pemilik berhenti di Targon Level 5, pengali sewanya menjadi 2×, menumpuk hingga 20×.
+- Anomalus Gate: Jebakan Anomalus Realm; pemilik yang berhenti di Level 5 dapat mengirim satu pemain lain ke penjara.
+- Iron Mountain: Kaya Material; pemilik yang berhenti di Level 5 menerima GP 200 dan memberikan GP 100 kepada satu pemain lain.
+
+
+## V17 — Dana Umum dan Kesempatan
+### Dana Umum
+- **Bertemu Aca de door**: simpan kartu; saat melewati Holy Light, dapatkan GP 500 dan kartu habis.
+- **Dikawal Seox sang Ksatria Putih**: bebas sewa saat berhenti di kota lawan dan tidak dapat membeli wilayah sampai melewati START; efek berakhir saat melewati START.
+- **Auberon Warbringer**: wilayah kota termurah milik pemain terkaya turun satu level; wilayah Lv.1 menjadi netral.
+- **Gojek Ririsya**: teleportasi ke Afata, bebas sewa; pemilik lawan di Afata membayar GP 10 per wilayah kota yang dilewati.
+- **Awas ada Paper**: ambil 5% uang tunai dari setiap pemain lain, lalu pilih satu pemain untuk menerima seluruh jumlahnya.
+### Kesempatan
+- **Laf-Ori Invasion**: hancurkan wilayah kota termahal pemain terkaya dan wilayah kota termurah pemain termiskin; wilayah menjadi netral.
+- **Franz Kafka Katedral**: bergerak menuju Katedral dan mendapat GP 10 untuk setiap wilayah milik sendiri yang dilewati.
+
+
+## V18 — Invasi Wilayah
+- Saat pemain berhenti di wilayah kota (property) milik pemain lain pada Level 1–3, muncul pilihan untuk melakukan invasi atau membayar sewa seperti biasa.
+- Biaya invasi: Level 1 = 2× harga dasar; Level 2 = 3×; Level 3 = 4×.
+- Seluruh biaya invasi diberikan kepada pemilik lama sebagai kompensasi.
+- Wilayah berpindah kepemilikan dan levelnya tetap sama. Wilayah Level 4–5, portal, dan utilitas tidak dapat diinvasi.
+- Invasi tidak membutuhkan kartu Skill.
+
+
+## V19 — Mekanik Perusahaan Utilitas
+- **Industri Federation**: pemain selain pemilik yang berhenti di sini membayar pemilik sebesar GP 20 × jumlah seluruh wilayah yang dimiliki pemilik.
+- **Perusahaan Air**: pemain selain pemilik yang berhenti di sini membayar pemilik sebesar GP 5 × jumlah seluruh wilayah yang dimiliki pemain yang berhenti.
+- Perhitungan menggunakan jumlah wilayah dalam daftar kepemilikan pemain (`props`), termasuk kota, portal, dan utilitas.
+
+
+## V20 — Deskripsi Utilitas
+- Inspector Industri Federation menjelaskan pembayaran GP 20 × jumlah wilayah milik pemilik.
+- Inspector Perusahaan Air menjelaskan pembayaran GP 5 × jumlah wilayah milik pemain yang berhenti.
+- Panel menampilkan rumus sewa yang sesuai, bukan lagi rumus lemparan dadu.
+
+
+## V21 — Pertemuan Pemain
+- Ketika pemain berhenti pada petak yang sama dengan pemain lain, muncul popup **Bertarung atau Damai**.
+- Kedua pemain harus memilih secara terpisah. Jika keduanya memilih Damai, tidak ada efek.
+- Jika minimal satu pemain memilih Bertarung, keduanya melempar dua dadu; total tertinggi menang.
+- Pemain yang kalah kehilangan satu kartu Skill secara acak. Jika tidak punya kartu Skill, tidak ada kartu yang hilang.
+- Multiplayer: pilihan pemain lawan dapat dikirim dari perangkatnya sendiri; server mengizinkan respons encounter dari pemain yang bukan giliran aktif.
+
+
+## V22 — Perbaikan tombol Akhiri Giliran
+- Memperbaiki kondisi modal yang tertinggal/tersembunyi agar tidak mengunci tombol Akhiri Giliran.
+- Setelah animasi pergerakan token dan efek petak selesai, status tombol Akhiri Giliran disegarkan berdasarkan status giliran terbaru.
+- Fungsi Akhiri Giliran juga membersihkan state popup yang sudah tidak terlihat sebelum memproses giliran berikutnya.
+
+
+## V23 — Multiplayer State Recovery
+- Mencegah snapshot multiplayer kosong menimpa daftar pemain yang sudah valid.
+- Menyertakan status pertemuan pemain dalam snapshot, termasuk saat reconnect.
+- Menambahkan tampilan aman saat data pemain belum diterima, agar UI tidak setengah ter-render.
+- Game Baru membersihkan state popup/pertemuan lama.
+
+- Server juga menolak snapshot tertunda yang mencoba mengembalikan `rolled` dari `true` menjadi `false` pada giliran yang sama.
+
+
+## V24 — Duel Cinematic
+- Jika minimal satu pemain memilih Bertarung, popup pertemuan pecah dengan animasi transisi dan masuk ke layar duel.
+- Masing-masing pemain wajib menekan tombol **ROLL DADU** dari perangkatnya sendiri dalam multiplayer.
+- Hasil setiap pemain menampilkan dua dadu dan totalnya di layar tengah; total tertinggi menang.
+- Jika seri, tidak ada kartu yang hancur. Jika ada pemenang, pemain yang kalah kehilangan satu kartu Skill secara acak.
+- Offline/local mode menyediakan tombol roll untuk kedua pemain.
+
+
+## V25 — Sinkronisasi Animasi Host & Guest
+- Host mengirim rangkaian frame animasi dadu yang sama ke Guest sebelum hasil lemparan.
+- Guest memutar frame dadu yang identik, bukan hanya menampilkan hasil akhirnya.
+- Animasi perpindahan token Guest mengikuti durasi setiap langkah dari Host.
+- Transisi popup pecah saat duel dikirim sebagai event visual agar Host dan Guest melihat transisi yang sama.
+- Guest menutup layar hasil duel ketika Host menyelesaikan encounter.
+
+- Animasi roll duel juga memakai urutan frame yang sama dari Host untuk Guest, dimulai dari event roll yang diterima server.
+
+
+## V26 — Targeting Kartu Dana Umum/Kesempatan Online
+- Popup kartu interaktif hanya dapat dipilih dari perangkat pemain yang sedang mendapat kartu.
+- Host menampilkan status menunggu jika kartu milik Guest; tidak ada tombol pilihan yang bisa salah diklik di Host.
+- Guest membangun ulang popup dari snapshot state lengkap, termasuk opsi target pemain yang benar.
+- Setiap kartu memiliki ID unik; server dan Host memvalidasi ID kartu serta giliran aktif sebelum menerima pilihan.
+- State popup dibroadcast saat dibuka dan setelah kartu diselesaikan.
+
+- Saat Guest menerima snapshot, referensi pemilik kartu dihubungkan kembali ke objek pemain pada daftar `players`, sehingga indeks pemain dan target kartu tetap akurat.
+
+
+## V27 — Perbaikan Roll Dadu dan Gerakan Online
+- Memperbaiki runtime error pada `rollDice`: elemen dadu `die1` dan `die2` sekarang diambil secara eksplisit dalam scope fungsi sebelum animasi dan hasil roll.
+- Jika elemen dadu tidak tersedia, proses dihentikan dengan pesan yang jelas dan lock roll dilepas.
+- `rollingInProgress` ikut dikirim dalam snapshot Host agar Guest menerima status roll/movement yang sama.
+- Server sekarang mengizinkan event `dice-roll-start`, `encounter-roll-start`, dan `encounter-shatter` diteruskan ke Guest.
+- Error dari perintah Roll jarak jauh ditangkap dan ditampilkan, tidak lagi gagal diam-diam.
+
+
+## V28 — Online Roll dan Token Movement
+- Memperbaiki bug utama `rollDice()` yang menggunakan `d1` dan `d2` tanpa deklarasi lokal; ini dapat menghentikan fungsi sebelum hasil dadu dan gerakan token.
+- Proses roll memakai `try/catch/finally`, sehingga lock `rollingInProgress` selalu dilepas dan error ditampilkan.
+- `rollingInProgress` dikirim dalam snapshot Host, diterapkan Guest, dan dipulihkan saat reconnect.
+- Event animasi `dice-roll-start` diteruskan oleh server ke Guest.
+
+
+## V29 — Player Targeting & Territory Takeover
+- Semua Guest menerima notifikasi visual saat Dana Umum/Kesempatan ditarik, berisi nama pemain, kartu, dan deskripsi.
+- Popup pilihan wilayah/kerajaan memakai ID aksi, indeks pengendali, dan label opsi yang disinkronkan.
+- Pemain yang ditunjuk dapat memilih dari perangkatnya sendiri, termasuk saat bukan giliran aktif (misalnya pemilik Kota Pemancing).
+- Server memvalidasi ID aksi dan pemain pengendali sebelum menerima pilihan.
+- Setelah pilihan invasi dijalankan, state kepemilikan dan saldo langsung disinkronkan ke semua pemain.
+
+
+## V29 — Player Targeting & Territory Takeover
+- Semua Guest menerima notifikasi visual saat Dana Umum/Kesempatan ditarik, berisi nama pemain, nama kartu, dan deskripsi.
+- Popup pilihan wilayah/kerajaan memakai ID aksi, indeks pemain pengendali, dan label opsi yang disinkronkan.
+- Pemain yang ditunjuk dapat memilih dari perangkatnya sendiri, termasuk saat bukan giliran aktif (misalnya pemilik Kota Pemancing).
+- Server memvalidasi ID aksi dan pemain pengendali sebelum menerima pilihan.
+- Invasi memvalidasi ulang pemilik dan level wilayah saat pilihan dikonfirmasi, mempertahankan level, dan membayar kompensasi kepada pemilik lama.
+
+
+## V30 — Multiplayer Targeting Optimization
+- Memperbaiki bug penting pada pilihan Dana Umum/Kesempatan: Host sekarang mengeksekusi pilihan Guest yang sudah divalidasi walaupun tombol di layar Host berstatus disabled karena giliran sedang dimiliki Guest.
+- Validasi pilihan kartu memakai ID kartu, indeks pengambil kartu, indeks pengirim, dan giliran aktif.
+- Indeks pemain pengambil kartu tetap disimpan di snapshot, tidak bergantung pada referensi objek pemain.
+- Notifikasi kartu memiliki perlindungan duplikasi event.
+- Aksi wilayah/kerajaan mendapat penanganan error agar popup tidak gagal diam-diam.
+- Mekanik invasi dan kompensasi V29 dipertahankan.
+
+
+## V31 — Stable Multiplayer Targeting & Canonical History
+- Room player IDs are now included in the game-start payload and stored on each game player as `roomPlayerId`.
+- Guest commands are authenticated against the stable room player ID and mapped to the matching game-player index. This prevents Guest 1/Guest 2 targeting from shifting if room membership order changes after reconnect or leave.
+- Card draw state and popup commands carry the drawer's stable player ID, card ID, and game index. The Host validates the same drawer before resolving an effect.
+- Server history snapshots are merged by entry ID instead of replaced by possibly stale snapshots. History events are persisted and deduplicated.
+- History entry IDs now include timestamp plus monotonic sequence, reducing collisions after refresh/reconnect.
+- Guest history remains deduplicated when the same entry arrives both as a live event and a state snapshot.
+
+
+## V32 — Multiplayer Battle Popup Fix
+- Battle Encounter now receives a unique encounter ID and broadcasts the authoritative Host state immediately when two players meet.
+- Both duelists receive and render the same battle popup on their own devices; other players can see the synchronized encounter state but cannot act.
+- Guest choices and dice rolls carry the encounter ID and are accepted only from one of the two participating players.
+- Server validates participant identity, current encounter ID, allowed choice values, and roll stage to reject stale or unrelated commands.
+- Encounter state is preserved while applying online snapshots; the UI no longer clears pendingEncounter before rendering the popup.
+- Reconnect restores the active battle popup and its current choices/roll state.
+
+
+## V33 — Board Card Popup Multiplayer Fix
+- Dana Umum/Kesempatan popup kini memiliki event khusus `board-card-popup` yang dikirim setelah snapshot state.
+- Guest membuka popup berdasarkan ID kartu yang sama, tidak hanya mengandalkan popup DOM milik Host.
+- Saat popup dirender, objek pemain diikat ulang ke objek pemain kanonis dari state lokal Guest. Ini mencegah popup memakai salinan objek pemain yang terpisah dari array game.
+- Perintah pilihan kartu tetap divalidasi menggunakan ID kartu, indeks pemain, dan identitas pemain.
+
+
+## V34 — Exit Ongoing Game
+- Added a visible "Keluar Permainan" button in the active game controls.
+- Leaving is confirmed before action. The player is eliminated from the current match, loses carried GP/skills, and all owned territories return to neutral.
+- If the departing player owns the current turn, the turn advances to the next living player.
+- Pending card/faction/battle prompts controlled by the departing player are cleared.
+- The server updates the authoritative game state and history, removes the player from the room, and broadcasts the result.
+- If the Host leaves, the next connected player is promoted to Host and receives the current game snapshot.
+- If one player remains, the match ends and the remaining player is declared winner.
+
+
+## V35 — Landing Targeting Cleanup
+- Removed the Bertarung/Damai encounter mechanic completely, including its popups, dice-roll flow, event commands, and server authorization exceptions.
+- Player collisions on the same tile no longer interrupt the normal landing effect.
+- Board-card popup rendering and resolution now rebind the card drawer to the canonical `players[index]` object using stable `roomPlayerId` first, then the saved game index. This prevents serialized player clones from receiving or losing card effects instead of the actual player who drew the card.
+- Card choice callbacks validate the drawer index and canonical player reference before applying an effect.
+- Faction prompts now retain the controller's stable player ID for more reliable ownership/target attribution.
+
+
+### Target authorization note
+- The Host applies a remote faction choice only after the server has authenticated the exact `controllerIndex` and `actionId`. The Host-side handler therefore does not re-check against the Host's own turn, which would incorrectly block an authorized Guest owner (for example, the owner making a Kota Pemancing choice).
+
+
+## V36 — Shared Multiplayer Popups
+- Portal selection is now represented as `pendingPortalAction` in the authoritative room snapshot instead of a one-time visual event.
+- All connected players receive the same Portal popup from `game-state`; only the player who landed on the Portal can select a destination or stay.
+- Added a server-validated `portal-choice` command bound to the pending action ID and the active player's index.
+- Reconnect/refresh restoration now reconstructs an open Portal popup.
+- Board-card popups now broadcast their pending state immediately after being drawn, so every player sees the same Dana Umum / Kesempatan card.
+- Faction-choice popups and turn/skill notices continue to use their synchronized state/event flows.
+
+
+## V37 — Cunning Action Extra Roll Fix
+- `useSkill()` now broadcasts the authoritative game state immediately after resolving an active Skill.
+- Cunning Action resets `rolled` to `false`; this state now reaches every Guest immediately, so the extra Roll button is enabled in multiplayer instead of remaining disabled from a stale snapshot.
+- The extra roll remains restricted to movement only: `noBuyNextRoll` prevents property purchases from that roll and is cleared after the extra movement resolves.
+
+
+## V38 — Cunning Action Removal & Dispel Magic Protection
+- Removed Cunning Action from the Skill deck and removed its extra-roll / no-buy state and logic.
+- Dispel Magic now blocks one incoming card or Skill effect that targets the protected player or any of that player's territories.
+- Added protection checks to player-targeting Community/Dana Umum effects, territory destruction/transfer/swap effects, Paper's multi-player cash effect, Laf-Ori territory destruction, and Darkin Sword's target-side territory destruction.
+- Added protection checks to territory-targeting Skills: Invasion, Territory Disruption (neutralize/downgrade), and Darkin Ruin.
+- The ward is consumed once per blocked card/Skill effect. For a card affecting multiple players, each protected player can block that card's effect on themselves independently.
+- Dispel Magic does not block voluntary self-effects chosen by the card user.
+
+
+## V39 — Eternal Human Rework
+- Changed Eternal Human: when its owner's cash reaches 0 GP or below, the player is rescued from bankruptcy and receives exactly 1 GP from the Bank.
+- The player keeps all owned territories and their territory levels.
+- Eternal Human is consumed when it activates.
+
+
+## V40 — Stable Multiplayer Player Targeting
+- Replaced numeric player-index dropdown values for Sabotage, Darkin Blood Hunt, Eldritch Blast, and Time Rewind with stable `roomPlayerId` keys.
+- Added a single target resolver that maps the selected stable ID to the canonical player object on the authoritative Host state.
+- Retained a numeric-index fallback for offline games and older state compatibility.
+- This prevents a Guest's selected target from being interpreted as a different player when client-side player ordering differs from the Host.
+
+
+## V41 — Higher Upgrade Costs & Dana Umum Bank Gift
+- Increased territory upgrade cost scaling for all property levels:
+  - Level 1 → 2: 0.8× base territory price (previously 0.5×).
+  - Level 2 → 3: 1.2× (previously 0.75×).
+  - Level 3 → 4: 1.8× (previously 1.1×).
+  - Level 4 → 5: 2.5× (previously 1.6×).
+- Added Dana Umum card **Rezeki dari Bank**: the card drawer receives GP 100 from the Bank and chooses one other living player to receive GP 200 from the Bank.
+- Target selection for this new card uses stable `roomPlayerId` identifiers in online play.
+
+
+## V42 — Online Active Skill Fix
+- Guest skill commands now derive the submitting game index from the stable `roomPlayerId`, rather than relying only on a potentially stale cached player index.
+- Host verifies the requesting `fromPlayerId` maps to the active turn player and confirms that player actually owns the requested Skill.
+- Before executing a Guest skill, Host rebuilds the skill target dropdown for that selected Skill, then applies the Guest's selected target. This prevents stale Host dropdown options from silently clearing a valid Guest target.
+- Host awaits the asynchronous skill execution before ending remote-command handling, so movement skills and state broadcasts complete in order.
+- The same Host command handler continues to serve Host and Guest skill activation through the same `useSkill()` logic.
+
+
+## V43 — Skill Territory Target Validation
+- Fixed a dangerous empty-target coercion: JavaScript `Number('')` evaluates to `0`, which could make Expansion Permit claim START when a Guest's selected territory did not match the Host's option list.
+- Added strict numeric parsing for territory-index Skill targets. Empty, malformed, or out-of-range targets are rejected rather than interpreted as tile 0.
+- Applied strict validation to Invasion, Expansion Permit, Darkin Ruin, and Territory Disruption.
+- Host now verifies that a Guest's requested target exists in the Host's freshly rebuilt target dropdown before applying the Skill. A mismatch is rejected and logged; no territory is changed.
+- Expansion Permit additionally verifies that the selected tile is a valid unowned property, rail, or utility.
+
+
+## V44 — Federation Kingdom Buff & Stronger Territory Tax
+- Federation of the Free's Level 5 kingdom power is now **Kendali Industri**: once a player owns Federation of the Free at Level 5, Industri Federation (utility tile index 12) automatically transfers to that player.
+- If another player owned Industri Federation, it is removed from that player's territory list and transferred to the Federation kingdom owner. No GP compensation is applied.
+- The passive ownership rule is re-applied during refresh/state restoration, so an already completed Federation kingdom also gains Industri Federation after reconnect or reload.
+- Territory Tax scaling increased from 10% to 20% for each accumulated territory upgrade level. Formula: base tax × (1 + total upgrade levels × 20%), before any kingdom tax discount.
+
+
+## V45 — Skill Deck Update: Warbringer, Royal Revenue & D'Arcy
+- Removed the **Auberon Warbringer** Dana Umum card.
+- Removed **Time Rewind** from the Skill deck and removed its active target/activation logic.
+- Added passive **Warbringer**: each copy reduces territory invasion cost by 20%, stacking to a maximum 99%.
+- Added passive **Royal Revenue**: each copy increases rent received from all owned territories by 10%, stacking to a maximum +500% from this card source (up to 6× rent before other rent modifiers).
+- Added passive **D'Arcy**: increases rent received by GP 200 for each Portal (rail tile) owned.
+- These passive effects are applied during rent/invasion calculations and are synchronized through the player's Skill inventory in online play.
+
+
+## V46 — Eldritch Blast Board Card Choice Fix
+- Fixed Dana Umum / Kesempatan cards triggered when Eldritch Blast pushes a non-active player onto a card tile.
+- The player who actually lands on the card tile is now authorized to choose the card, even though the original caster still owns the active turn.
+- Removed the stale client-side and server-side checks that incorrectly required the card drawer to equal the active turn.
+- Online validation still requires the exact pending card ID and the matching player identity, so another guest cannot select someone else's card.
+
+
+## V47 — Kota Pemancing Controller & Skill Choice Reliability
+- Fixed Kota Pemancing (Sriwulan): the player who actually lands on Sriwulan now controls the invitation choice. The territory owner is not incorrectly assigned as the chooser.
+- Fixed online modal routing for faction/territory choices: the designated controller can submit the choice even when they are not the current turn owner (e.g. after Eldritch Blast moves them onto a special territory).
+- Host now validates pending faction/card choice IDs and the requesting player's stable room identity before applying a choice.
+- Skill selector refreshes its target list immediately when changing cards, clears stale target values, and target-required active Skills reject an empty target before any card is consumed.
+- Applied target-required validation to Invasion, Expansion Permit, Territory Disruption, Sabotage, Darkin Blood Hunt, Darkin Ruin, and Eldritch Blast.
+
+
+## V48 — D'Arcy Nerf
+- Reduced D'Arcy's additional rent from GP 200 to GP 50 per Portal owned.
+- Updated the Skill Library description, rent calculation, and rent history log to use GP 50 per Portal.
+
+
+## V49 — D'Arcy Ownership Check & Avant Heim
+- Fixed D'Arcy so the GP 50-per-Portal rent bonus applies only while the rent recipient actually owns at least one `darcy` Skill card.
+- Added active Skill **Avant Heim**. The user selects one territory owned by another living player. The territory becomes neutral and its level resets.
+- The former owner receives GP equal to 2× the territory's base purchase price from the Bank.
+- The Skill user receives an additional 30% of that Bank compensation (30% × 2× base price).
+- Avant Heim target options encode the target player's stable `roomPlayerId` plus the selected territory index; Host validates the owner and territory against its authoritative state.
+- The target player's Dispel Magic can block Avant Heim before the territory is changed or compensation is paid.
+
+
+## V50 — Perusahaan Air Rent Buff
+- Increased Perusahaan Air's rent multiplier from GP 5 to GP 20 per territory owned by the player who lands there.
+- Updated the actual rent calculation, property detail description/formula, and rent history log to consistently show GP 20.
+- This change does not alter the separate Water Monopoly Skill card bonus.
+
+
+## V51 — Invasion Multiplayer Target Fix
+- Fixed Guest active Skill execution by validating the source player against the authoritative Host turn and Skill inventory before execution.
+- Rebuilds target options on the Host for the exact requesting player and validates the selected Invasion territory against current ownership.
+- If the Guest's exact selected territory is valid but absent from the Host's rebuilt dropdown, the Host adds that exact validated option instead of rejecting the Skill due to a stale/mismatched selector.
+- Added the same authoritative target validation path for Expansion Permit, Darkin Ruin, Avant Heim, player-target Skills, and Neutralize to avoid stale dropdown values being mistaken for a different player/territory.
+- Invalid or already-changed targets are rejected without consuming the Skill.
+
+
+## V52 — Multiplayer Targeted Skill Dispatch
+- Fixed Guest active Skill requests being stopped by a client-side turn-index check before reaching the Host.
+- Targeted Skill commands are now sent to the Host after local ownership/hand checks; the Host/server remain authoritative for turn, player identity, card ownership, and target validity.
+- Added explicit server-side validation that the acting player is alive, owns the selected Skill, and sends a string target.
+- Applies to all active Skills sent through the shared `skill` command, including territory-targeting (Invasion, Expansion Permit, Territory Disruption, Darkin Ruin, Avant Heim) and player/token-targeting Skills (Sabotage, Darkin Blood Hunt, Eldritch Blast).
+- Host execution continues to validate the selected target against the authoritative current game state before applying the effect; invalid targets do not consume cards.
+
+
+## V53 — Targeted Skill Parser Fix
+- Fixed `parseSkillSpaceTarget`: the regular expression incorrectly matched a literal backslash followed by `d`, instead of numeric territory indexes.
+- Numeric territory targets such as Expansion Permit, Invasion, Darkin Ruin, Territory Disruption, and Avant Heim can now be parsed correctly.
+- This parser is shared by all territory-targeting Skills, so the fix also addresses similar target failures across those cards.
+- Preserved the V52 multiplayer request routing and Host-side ownership validation.
+
+
+## V54 — Immediate Shared Skill Feedback
+- Removed the Guest-facing “Skill dikirim ke Host, menunggu validasi...” notice.
+- Guest Skill commands are sent silently; no waiting banner is displayed.
+- The Host remains the authoritative executor to prevent duplicate effects and multiplayer desynchronization.
+- After the Skill executes, `useSkill()` refreshes and broadcasts the updated shared game state; Skill activation visuals are broadcast to all connected players.
+- This preserves synchronized ownership, GP, token movement, target effects, and Skill consumption for Host and every Guest.
+
+
+## V55 — Avant Heim Multiplayer Root-Cause Fix
+- Root cause found: `parseSkillSpaceTarget()` was declared `async`, so it returned a Promise instead of a numeric territory index.
+- Avant Heim and the Host's multiplayer target validator both used its result synchronously without `await`. The Promise was therefore treated as a territory index, causing the Host to reject the selected target or the effect to fail.
+- Changed the parser to a synchronous function because it performs only local string/number validation and does not need asynchronous work.
+- This also repairs the same parser call sites used by Invasion, Expansion Permit, Darkin Ruin, and Territory Disruption.
+- Kept the multiplayer Host-authoritative flow; the fix does not duplicate effects or bypass turn/ownership validation.
+
+
+## V56 — Passive & Kingdom Power Rework
+- **Eternal Human** is now passive: whenever its holder lands on a `Kesempatan` tile, they receive GP 30 from the Bank. The card is not consumed and no longer prevents bankruptcy at 0 GP.
+- **Perusahaan Air** purchase price increased from GP 150 to GP 300. Its rent formula remains unchanged.
+- **Blessed Isles Kingdom (Level 5)**: when its owner lands on Blessed Isles, they move to the nearest Chance-type tile and resolve that tile's normal effect.
+- **Kashuri Kingdom (Level 5)**: grants immunity to both Pajak Kota and Pajak Mewah. The immunity is active only while Kashuri remains owned at Level 5.
+- The new effects are part of the shared game state and execute through the same Host-authoritative game flow in online multiplayer.
+
+
+## V57 — Forest Guardian, Cathedral Wayfinder & Board Economy
+- Removed Negotiator and its one-use 10% rent reduction.
+- Added **Forest Guardian** (passive): landing on Afata, Petresite, or Amazon transfers GP 10 per copy from the richest other player; stacks by card copies up to GP 1,000 per landing.
+- Added **Cathedral Wayfinder** (passive): when landing on Katedral, choose the nearest Dana Umum, nearest Kesempatan, or remain at Katedral. Destination tile effects resolve normally.
+- Updated Katedral's inspector description and details.
+- Added Chance card **Misty Step**: choose forward 2 or backward 2 spaces; destination tile effects resolve. Moving forward across START grants the usual salary and Skill.
+- Renamed **Kesatria Misterius** to **Tatapan Seox**: pay GP 200 and receive 2 random Skill cards.
+- Added Dana Umum card **Perjalanan ke Shurima**: receive GP 500 and move to Shurima; passing START still grants normal salary, Skill, and bonuses.
+- Kashuri base purchase price GP 20 and base rent GP 1; upgrade costs decrease automatically with the lower base price.
+- Shurima base purchase price GP 500 and base rent GP 75; upgrade costs increase automatically with the higher base price.
+
+
+## V58 — Kingdom Bonus Preview
+- Every property inspector now displays its Kingdom Skill name and description immediately, even while the property is neutral or below Level 5.
+- The description clearly states that the Kingdom bonus only becomes active when the territory reaches Level 5 and remains owned by that player.
+
+
+## V59 — Kingdom Power Update
+- **Nashramea (Level 5):** immunity to prison effects, including the board's Go To Jail tile.
+- **Federation of the Free (Level 5):** whenever its owner passes START, they choose one other player to move to Federation of the Free.
+- **Noxian (Level 5):** whenever another player lands on a property owned by a different player, the visitor pays an additional 200% of that property's calculated rent to the Noxian owner. Normal rent is still paid to the property's owner.
+- **Shurima (Level 5):** Shurima rent multiplier increased to 5×.
+- All four powers are active only while the corresponding territory remains owned at Level 5.
