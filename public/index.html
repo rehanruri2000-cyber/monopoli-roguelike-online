@@ -642,12 +642,19 @@ function ownsColorSet(p,set){return set.tiles.every(i=>p.props.includes(i))}
 function colorSetAt(index){return COLOR_SETS.find(set=>set.tiles.includes(index))}
 function randomSkillFor(p){let skill=SKILLS[Math.floor(Math.random()*SKILLS.length)];p.skills.push(skill.id);log(`${p.name} mendapatkan Skill acak: ${skill.name}.`);return skill}
 
-let players=[],turn=0,rolled=false,game=false,pendingBuy=-1,dieA=1,dieB=1,turnActions=[],rollingInProgress=false,movingPlayer=null;
+let players=[],turn=0,rolled=false,game=false,pendingBuy=-1,dieA=1,dieB=1,turnActions=[],rollingInProgress=false,movingPlayer=null,glyphWards={};
 const WORLD_EVENTS=[
  {id:'goldenAge',name:'Era Golden Age',desc:'Semua sewa wilayah naik 40%. Biaya menguasai wilayah turun 20%.'},
  {id:'economicCrisis',name:'Era Krisis Ekonomi',desc:'Melewati START hanya memberi GP 1 tanpa Skill Card. Biaya menguasai wilayah menjadi 2× harga asli.'},
  {id:'magicProgress',name:'Era Kemajuan Sihir',desc:'Melewati Shushina Council memberi 1 Skill Card. Sewa Shushina menjadi 10× lebih mahal, biaya upgrade Shushina turun 90%.'},
- {id:'harvestSeason',name:'Musim Pertanian',desc:'Berhenti di Mivaley, Shushina Council, atau Blessed Isles memberi GP 100.'}
+ {id:'harvestSeason',name:'Musim Pertanian',desc:'Berhenti di Mivaley, Shushina Council, atau Blessed Isles memberi GP 100.'},
+ {id:'warEra',name:'Era Peperangan',desc:'Biaya invasi wilayah 50% lebih murah. Setiap berhasil menginvasi wilayah, dapatkan 1 kartu Skill.'},
+ {id:'fishingEra',name:'Era Pemancingan',desc:'Sewa Sriwulan menjadi 3× lipat. Setiap berhenti di petak Kesempatan hanya mendapatkan kartu “Anda telah memenangkan mancing”.'},
+ {id:'buildingEra',name:'Era Pembangunan',desc:'Biaya upgrade wilayah mendapat diskon 50%. Sewa wilayah Level 5 — Kerajaan menjadi 2× lipat.'},
+ {id:'riceHarvest',name:'Era Panen Padi',desc:'Berhenti di Ashari atau Kashuri memberi GP 10 × Level wilayah tersebut.'},
+ {id:'shubniApocalypse',name:'Era Kiamat Shubnigurath',desc:'Setiap melewati START, kehilangan satu wilayah Tanah Kosong (Level 1) dan GP sebesar harga dasar wilayah tersebut.'},
+ {id:'anomalusEra',name:'Era Anomalus',desc:'Berhenti di Bawean Utara, Anomalus Gate, atau Redforest langsung masuk penjara dan mendapatkan 1 kartu Skill.'},
+ {id:'droughtEra',name:'Era Kekeringan',desc:'Sewa semua wilayah dari Tanah Kosong hingga Desa (Level 1–3) menjadi GP 0.'}
 ];
 let worldEventId=null,worldTurnCounter=0,lastRenderedWorldEventId=null;
 function currentWorldEvent(){return WORLD_EVENTS.find(e=>e.id===worldEventId)||null}
@@ -718,6 +725,9 @@ function territoryRent(index){
   if(sp[1]==='rail')rent+=darcyRentBonus(owner);
  }
  if(worldEventId==='goldenAge'&&sp[1]==='property')rent*=1.4;
+ if(worldEventId==='fishingEra'&&index===13)rent*=3;
+ if(worldEventId==='buildingEra'&&sp[1]==='property'&&level===5)rent*=2;
+ if(worldEventId==='droughtEra'&&sp[1]==='property'&&level>=1&&level<=3)rent=0;
  if(worldEventId==='magicProgress'&&index===21)rent*=10;
  return Math.round(rent);
 }
@@ -755,6 +765,7 @@ function nextUpgradeCost(index,p=null){
  let level=territoryLevel(index);if(level>=5)return 0;
  let cost=Math.round(spaces[index][2]*UPGRADE_COST_SCALE[level]);
  let discount=p?Math.min(.90,kingdomBonus(p,'upgradeDiscount')):0;
+ if(worldEventId==='buildingEra')discount=1-(1-discount)*.5;
  if(worldEventId==='magicProgress'&&index===21)discount=1-(1-discount)*.10;
  return discount?Math.round(cost*(1-discount)):cost;
 }
@@ -856,6 +867,7 @@ function showTileInfo(i){
   desc='Petak khusus pada papan permainan.';
   body=`<div class="info-grid">${infoStat('Jenis petak',type)}</div>`;
  }
+ if(glyphWards?.[i])body+=`<div class="info-section"><h4>✦ Glyph of Warding</h4><p class="info-desc">Glyph by ${esc(glyphWards[i].ownerName||'Player')} — pemain lain yang berhenti di wilayah ini akan kehilangan 30% uang tunainya. Glyph akan hilang setelah terpicu.</p></div>`;
  body+=worldEventTileNote(i);
  openInspector(`PETAK ${i+1} · ${type.toUpperCase()}`,sp[0],`<p class="info-desc">${desc}</p>${body}`);
 }
@@ -991,7 +1003,9 @@ function resetMovingCamera(){
  wrap?.classList.remove('camera-active');
 }
 
-function renderTokens(){spaces.forEach((s,i)=>{let e=document.getElementById('tokens'+i);e.innerHTML='';players.forEach((p,j)=>{if(p.alive&&p.pos===i){let t=document.createElement('span');t.className=p===movingPlayer?'token move-in':'token';t.style.background=p.color;t.textContent=j+1;e.appendChild(t)}});let tile=document.getElementById('tile'+i);if(s[1]==='property'||s[1]==='rail'||s[1]==='utility'){let owner=players.find(p=>p.props.includes(i));tile.style.outline=owner?`3px solid ${owner.color}`:'none';let badge=document.getElementById('level'+i);if(badge){let lvl=owner?(owner.levels?.[i]||1):0;badge.style.display=owner?'block':'none';badge.textContent=owner?`${TERRITORY_STAGES[lvl-1]} · Lv.${lvl}`:''}}})}
+function renderTokens(){spaces.forEach((s,i)=>{let e=document.getElementById('tokens'+i);e.innerHTML='';players.forEach((p,j)=>{if(p.alive&&p.pos===i){let t=document.createElement('span');t.className=p===movingPlayer?'token move-in':'token';t.style.background=p.color;t.textContent=j+1;e.appendChild(t)}});let tile=document.getElementById('tile'+i);if(s[1]==='property'||s[1]==='rail'||s[1]==='utility'){let owner=players.find(p=>p.props.includes(i));tile.style.outline=owner?`3px solid ${owner.color}`:'none';let badge=document.getElementById('level'+i);if(badge){let lvl=owner?(owner.levels?.[i]||1):0;badge.style.display=owner?'block':'none';badge.textContent=owner?`${TERRITORY_STAGES[lvl-1]} · Lv.${lvl}`:''}
+ let glyphBadge=tile.querySelector('.glyph-mark');if(glyphWards?.[i]){if(!glyphBadge){glyphBadge=document.createElement('div');glyphBadge.className='glyph-mark';glyphBadge.style.cssText='font-size:9px;font-weight:900;line-height:1.1;color:#f5d77c;text-shadow:0 1px 3px #000;text-align:center;margin-top:2px';tile.appendChild(glyphBadge);}glyphBadge.textContent=`Glyph by ${glyphWards[i].ownerName||'Player'}`;}else if(glyphBadge)glyphBadge.remove();
+ }})}
 function esc(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 
 function makeDiceFrames(count=10){
@@ -1176,7 +1190,7 @@ async function rollDice(){
  const frames=makeDiceFrames(10);
  onlineEmitVisual('dice-roll-start',{frames,duration:750,player:p.name});
  await playDiceFrames(frames,750);
- dieA=1+Math.floor(Math.random()*6);dieB=1+Math.floor(Math.random()*6);
+ if(p.actionDashReady){dieA=6;dieB=6;p.actionDashReady=false;log(`Action Dash: ${p.name} mendapatkan hasil dadu 6 + 6 = 12.`);}else{dieA=1+Math.floor(Math.random()*6);dieB=1+Math.floor(Math.random()*6);}
  d1.textContent=diceFaces[dieA-1];d2.textContent=diceFaces[dieB-1];
  const diceOverlay=document.getElementById('diceOverlay');
  document.getElementById('dicePlayer').textContent=p.name;
@@ -1289,7 +1303,10 @@ const CHANCE_CARDS=[
  {name:'Franz Kafka Katedral',desc:'Berjalan menuju Katedral. Dapatkan 🪙 GP 10 untuk setiap wilayah milikmu yang dilewati dalam perjalanan.',kind:'franzKafka'}
 ];
 function drawBoardCard(p,deck){
- let card=deck[Math.floor(Math.random()*deck.length)];
+ let card;
+ if(worldEventId==='fishingEra'&&deck===CHANCE_CARDS){
+  card=deck.find(c=>c.name==='Anda telah memenangkan mancing')||{name:'Anda telah memenangkan mancing',desc:'Terima hadiah sebesar GP 100.',kind:'simple',run:p=>{p.cash+=100;log(`${p.name} memenangkan lomba mancing dan menerima GP 100.`)}};
+ }else card=deck[Math.floor(Math.random()*deck.length)];
  pendingBoardCard={id:`${Date.now()}-${Math.random().toString(36).slice(2,9)}`,playerIndex:players.indexOf(p),playerId:p.roomPlayerId||null,player:p,card,deckName:deck===COMMUNITY_CARDS?'Dana Umum':'Kesempatan'};
  log(`${p.name} menarik kartu ${pendingBoardCard.deckName}: ${card.name}. Semua pemain dapat melihat kartu ini.`);
  onlineEmitVisual('board-card-drawn',{playerIndex:players.indexOf(p),playerId:p.roomPlayerId||null,playerName:p.name,deckName:pendingBoardCard.deckName,cardName:card.name,description:card.desc});
@@ -1731,6 +1748,17 @@ function showPortalVfx(playerName,fromName,toName){
  return new Promise(resolve=>setTimeout(()=>{el.classList.remove('show');resolve()},1900));
 }
 function awardPortalStart(p){
+ if(worldEventId==='shubniApocalypse'){
+  const candidates=p.props.filter(i=>spaces[i]?.[1]==='property'&&(p.levels?.[i]||1)===1);
+  if(candidates.length){
+   const lost=candidates[Math.floor(Math.random()*candidates.length)],base=Number(spaces[lost][2])||0;
+   p.props=p.props.filter(i=>i!==lost);if(p.levels)delete p.levels[lost];
+   p.cash-=base;
+   log(`Era Kiamat Shubnigurath: ${p.name} kehilangan wilayah ${spaces[lost][0]} (Tanah Kosong) dan GP ${base}.`);
+   document.getElementById('notice').textContent=`Kiamat Shubnigurath: kehilangan ${spaces[lost][0]} dan GP ${base}.`;
+   if(p.cash<0)bankrupt(p,null,'Kiamat Shubnigurath');
+  }else log(`Era Kiamat Shubnigurath: ${p.name} tidak memiliki wilayah Tanah Kosong untuk dikorbankan.`);
+ }
  const crisis=worldEventId==='economicCrisis';
  if(crisis){p.cash+=1;p.doubleStart=false;log(`Era Krisis Ekonomi: ${p.name} melewati START dan hanya menerima GP 1 tanpa Skill Card maupun bonus START lainnya.`);return;}
  const baseSalary=200,doubleActive=!!p.doubleStart,salary=doubleActive?400:200;
@@ -1835,7 +1863,29 @@ function resolveArifJoybringerMeeting(p){
 function land(p,suppressPortal=false){
  resetMovingCamera();
  let i=p.pos,sp=spaces[i],owner=players.find(x=>x.props.includes(i));pendingBuy=-1;document.getElementById('notice').textContent='';
+ const glyph=glyphWards?.[i];
+ if(glyph){
+  const glyphOwner=(glyph.ownerId?players.find(x=>String(x.roomPlayerId||'')===String(glyph.ownerId)):null)||players[glyph.ownerIndex];
+  if(glyphOwner&&glyphOwner!==p&&glyphOwner.alive){
+   const stolen=Math.floor(Math.max(0,p.cash)*0.30);
+   p.cash-=stolen;glyphOwner.cash+=stolen;delete glyphWards[i];
+   log(`Glyph of Warding milik ${glyph.ownerName||glyphOwner.name} terpicu di ${sp[0]}! ${glyphOwner.name} mengambil GP ${stolen} (30%) dari ${p.name}.`);
+   document.getElementById('notice').textContent=`Glyph terpicu! ${glyphOwner.name} mengambil GP ${stolen}.`;
+   renderTokens();onlineBroadcastState();
+  }
+ }
  if(worldEventId==='harvestSeason'&&[21,23,24].includes(i)){p.cash+=100;log(`Musim Pertanian: ${p.name} berhenti di ${sp[0]} dan menerima GP 100.`);document.getElementById('notice').textContent='Musim Pertanian: +GP 100!';}
+ if(worldEventId==='riceHarvest'&&(i===1||i===3)){
+  const level=owner?territoryLevel(i):1,bonus=10*level;p.cash+=bonus;
+  log(`Era Panen Padi: ${p.name} berhenti di ${sp[0]} (Level ${level}) dan menerima GP ${bonus}.`);
+  document.getElementById('notice').textContent=`Era Panen Padi: +GP ${bonus}!`;
+ }
+ if(worldEventId==='anomalusEra'&&[6,8,9].includes(i)){
+  p.pos=10;p.jail=Math.max(1,p.jail||0);drawSkill(p);
+  log(`Era Anomalus: ${p.name} berhenti di ${sp[0]}, langsung dikirim ke penjara dan menerima 1 kartu Skill.`);
+  document.getElementById('notice').textContent='Era Anomalus: Masuk penjara dan mendapat 1 Skill Card!';
+  refreshTokensAndBoard();onlineBroadcastState();return;
+ }
  resolveWabruMeeting(p);
  resolveArifJoybringerMeeting(p);
  if(i===16&&p.skills?.includes('ironMountainBonus')){
@@ -1876,6 +1926,7 @@ function land(p,suppressPortal=false){
       if(currentOwner.levels)delete currentOwner.levels[i];
       log(`${attacker.name} berhasil menginvasi ${sp[0]} milik ${currentOwner.name}! Level ${currentLevel} dipertahankan.${invasionDiscount(attacker)?` Diskon Warbringer ${Math.round(invasionDiscount(attacker)*100)}%.`:''} 🪙 GP ${requiredCost} dibayarkan kepada pemilik lama.`);
       document.getElementById('notice').textContent=`Invasi berhasil! ${sp[0]} sekarang menjadi wilayahmu.`;
+      if(worldEventId==='warEra'){drawSkill(attacker);log(`Era Peperangan: ${attacker.name} memperoleh 1 kartu Skill karena invasi berhasil.`);}
       refreshTokensAndBoard();
     }},{label:'Tidak jadi · Bayar sewa seperti biasa',action:()=>{
       const attacker=players[attackerIndex];attacker.skipInvasionPrompt=true;land(attacker,true);attacker.skipInvasionPrompt=false;
@@ -2076,6 +2127,10 @@ const SKILLS=[
 {id:'cathedralPath',name:'Cathedral Wayfinder',desc:'Pasif: setiap berhenti di Katedral, pilih bergerak ke petak Dana Umum terdekat, petak Kesempatan terdekat, atau tetap di Katedral.'},
 {id:'avantHeim',name:'Avant Heim',desc:'Aktif: hancurkan satu wilayah milik pemain pilihan. Pemilik wilayah menerima GP sebesar 2× harga dasar wilayah dari bank, dan kamu menerima tambahan 30% dari jumlah tersebut.'},
 {id:'rentSurge',name:'Royal Decree',desc:'Aktif: pilih satu wilayah kota milikmu untuk meningkatkan harga sewanya menjadi 5× secara permanen selama permainan. Efek dapat digunakan dalam multiplayer.'},
+{id:'actionDash',name:'Action Dash',desc:'Aktif: gunakan sebelum melempar dadu. Hasil lemparan dadu berikutnya dijamin berjumlah 12.'},
+{id:'ultimatumDenator',name:'Ultimatum Denator',desc:'Aktif: bayar GP 50, lalu hancurkan 2 kartu Skill acak milik pemain pilihan.'},
+{id:'glyphWarding',name:'Glyph of Warding',desc:'Aktif: tandai wilayah tempat tokenmu berdiri. Jika pemain lain berhenti di wilayah itu, ambil 30% uang tunainya. Glyph hilang setelah terpicu.'},
+{id:'religionTogether',name:'Religion Together',desc:'Aktif: ajak semua pemain berjalan menuju Katedral. Pemain tetap menerima seluruh bonus START jika melewatinya.'},
 ];
 const PASSIVE_SKILL_IDS=new Set(['tax','homeBonus','ironMountainBonus','startBonus','doubleRent','cathedralBlessing','celestialAegis','celestialBlessing','eternalHuman','intimidationAura','warbringer','rentIncrease','darcy','forestGuardian','cathedralPath','wabru','ashariKashuriRent','arifJoybringer','finnaDragonborn']);
 function openSkillLibrary(){
@@ -2205,14 +2260,14 @@ function renderSkills(){
   let owner=players.find(x=>x!==p&&x.alive&&x.props.includes(p.pos));
   if(rolled&&owner){let i=p.pos;target.innerHTML+=`<option value="neutralize:${i}">Jadikan netral · ${spaces[i][0]} (${owner.name})</option>`;if((owner.levels?.[i]||1)>1)target.innerHTML+=`<option value="downgrade:${i}">Turunkan level · ${spaces[i][0]} (${owner.name})</option>`}
  }
- else if(['sabotage','darkinBloodHunt','eldritchBlast'].includes(id)){players.forEach((x,pi)=>{if(x!==p&&x.alive){const targetKey=x.roomPlayerId?`id:${x.roomPlayerId}`:`index:${pi}`;target.innerHTML+=`<option value="${targetKey}">${x.name}</option>`}})}
+ else if(['sabotage','darkinBloodHunt','eldritchBlast','ultimatumDenator'].includes(id)){players.forEach((x,pi)=>{if(x!==p&&x.alive){const targetKey=x.roomPlayerId?`id:${x.roomPlayerId}`:`index:${pi}`;target.innerHTML+=`<option value="${targetKey}">${x.name}</option>`}})}
  else if(id==='darkinRuin'){players.forEach(x=>{if(x!==p&&x.alive)x.props.forEach(i=>target.innerHTML+=`<option value="${i}">${x.name} — ${spaces[i][0]} (harga GP ${spaces[i][2]})</option>`)})}
 else if(id==='avantHeim'){players.forEach(x=>{if(x!==p&&x.alive)x.props.forEach(i=>{const ownerKey=x.roomPlayerId?`id:${x.roomPlayerId}`:`index:${players.indexOf(x)}`;target.innerHTML+=`<option value="${ownerKey}|${i}">${x.name} — ${spaces[i][0]} (harga GP ${spaces[i][2]})</option>`})})}
 else if(id==='rentSurge'){p.props.forEach(i=>{if(spaces[i]?.[1]==='property')target.innerHTML+=`<option value="${i}">${spaces[i][0]} · ${p.rentX5?.[i]?'Sudah 5×':'Sewa normal'}</option>`})}
 }
 
 function intimidationDiscount(p){return Math.min(.9,p.skills.filter(id=>id==='intimidationAura').length*.10)}
-function invasionDiscount(p){return Math.min(.99,p.skills.filter(id=>id==='warbringer').length*.20+kingdomBonus(p,'invasionDiscount'))}
+function invasionDiscount(p){let d=Math.min(.99,p.skills.filter(id=>id==='warbringer').length*.20+kingdomBonus(p,'invasionDiscount'));if(worldEventId==='warEra')d=1-(1-d)*.5;return d}
 function rentIncreaseMultiplier(p){return 1+Math.min(5,p.skills.filter(id=>id==='rentIncrease').length*.10)}
 function darcyRentBonus(p){return p.skills.includes('darcy')?p.props.filter(i=>spaces[i]?.[1]==='rail').length*20:0}
 
@@ -2287,7 +2342,7 @@ function resolveSkillTargetPlayer(targetKey){
 }
 async function useSkill(){
  let p=active(),id=document.getElementById('skillSelect').value,target=document.getElementById('skillTarget').value,skillsBefore=p.skills.length;
- const targetRequiredSkills=new Set(['invade','expand','neutralize','sabotage','darkinBloodHunt','darkinRuin','eldritchBlast','avantHeim','rentSurge']);
+ const targetRequiredSkills=new Set(['invade','expand','neutralize','sabotage','darkinBloodHunt','darkinRuin','eldritchBlast','avantHeim','rentSurge','ultimatumDenator']);
  if(!id){document.getElementById('notice').textContent='Pilih kartu Skill terlebih dahulu.';return}
  if(targetRequiredSkills.has(id)&&!String(target||'').trim()){document.getElementById('notice').textContent='Pilih target terlebih dahulu sebelum menggunakan Skill.';return}
  // Guest sends only a complete selection; the Host remains authoritative for
@@ -2295,7 +2350,58 @@ async function useSkill(){
  if(onlineRequest('skill',{skill:id,target}))return;
  if(!p.skills.includes(id)){document.getElementById('notice').textContent='Kartu Skill ini tidak dimiliki pemain aktif.';return}
  if(id==='tax'||id==='water'||id==='homeBonus'||id==='ironMountainBonus'||id==='startBonus'||id==='doubleRent'||id==='cathedralBlessing'||id==='celestialAegis'||id==='celestialBlessing'||id==='intimidationAura'||id==='warbringer'||id==='rentIncrease'||id==='darcy'||id==='forestGuardian'||id==='cathedralPath'||id==='ashariKashuriRent'||id==='arifJoybringer'||id==='finnaDragonborn'){document.getElementById('notice').textContent='Skill ini pasif dan aktif otomatis selama berada di tangan.';return}
- if(id==='rent'){p.freeRent=true;consumeSkill(p,id);log(`${p.name} mengaktifkan Rent Immunity untuk sewa berikutnya.`)}
+ if(id==='actionDash'){
+  if(rolled||rollingInProgress){document.getElementById('notice').textContent='Action Dash hanya bisa diaktifkan sebelum melempar dadu.';return;}
+  p.actionDashReady=true;consumeSkill(p,id);
+  log(`${p.name} mengaktifkan Action Dash. Lemparan dadu berikutnya akan berjumlah 12.`);
+  document.getElementById('notice').textContent='Action Dash siap! Lempar dadu untuk mendapatkan total 12.';
+ }
+ else if(id==='ultimatumDenator'){
+  const victim=resolveSkillTargetPlayer(target);
+  if(!victim||victim===p||!victim.alive){document.getElementById('notice').textContent='Pilih pemain lawan.';return;}
+  if(p.cash<50){document.getElementById('notice').textContent='GP tidak cukup. Ultimatum Denator membutuhkan GP 50.';return;}
+  if(!Array.isArray(victim.skills)||victim.skills.length<2){document.getElementById('notice').textContent=`${victim.name} harus memiliki minimal 2 kartu Skill.`;return;}
+  p.cash-=50;consumeSkill(p,id);
+  const destroyed=[];
+  for(let n=0;n<2;n++){const k=Math.floor(Math.random()*victim.skills.length);const removed=victim.skills.splice(k,1)[0];destroyed.push(SKILLS.find(s=>s.id===removed)?.name||removed);}
+  log(`${p.name} menggunakan Ultimatum Denator kepada ${victim.name}, membayar GP 50 dan menghancurkan 2 kartu Skill acak: ${destroyed.join(' dan ')}.`);
+  document.getElementById('notice').textContent=`Ultimatum Denator! 2 kartu Skill ${victim.name} telah dihancurkan.`;
+ }
+ else if(id==='glyphWarding'){
+  const i=p.pos;
+  if(!game||!spaces[i]||!['property','rail','utility'].includes(spaces[i][1])){document.getElementById('notice').textContent='Glyph of Warding hanya dapat dipasang saat tokenmu berdiri di sebuah wilayah.';return;}
+  glyphWards= glyphWards||{};
+  if(glyphWards[i]){document.getElementById('notice').textContent='Wilayah ini sudah memiliki Glyph of Warding.';return;}
+  glyphWards[i]={ownerId:p.roomPlayerId||null,ownerIndex:players.indexOf(p),ownerName:p.name};
+  consumeSkill(p,id);
+  log(`${p.name} memasang Glyph of Warding di ${spaces[i][0]}. Pemain lain yang berhenti di sana akan kehilangan 30% uang tunainya.`);
+  document.getElementById('notice').textContent=`Glyph of Warding dipasang di ${spaces[i][0]}!`;
+  renderTokens();
+ }
+ else if(id==='religionTogether'){
+  consumeSkill(p,id);
+  const destination=20;
+  (async()=>{
+   for(const traveller of players.filter(x=>x.alive)){
+    const from=traveller.pos,steps=(destination-from+40)%40;
+    for(let step=1;step<=steps;step++){
+     const next=(from+step)%40;
+     if(next===0)awardPortalStart(traveller);
+     if(next===22)awardShushinaPass(traveller);
+     traveller.pos=next;movingPlayer=traveller;renderTokens();focusMovingToken(next);
+     onlineEmitVisual('token-step',{playerIndex:players.indexOf(traveller),position:next,duration:220,step});
+     onlineBroadcastState();await delay(220);
+    }
+    movingPlayer=null;traveller.pos=destination;
+    const cathedralBonus=traveller.skills.filter(s=>s==='cathedralBlessing').length*200;
+    if(cathedralBonus){traveller.cash+=cathedralBonus;log(`Berkah Katedral: ${traveller.name} menerima GP ${cathedralBonus} setelah tiba di Katedral.`);}
+   }
+   movingPlayer=null;resetMovingCamera();renderTokens();log(`${p.name} menggunakan Religion Together. Semua pemain berkumpul di Katedral.`);
+   document.getElementById('notice').textContent='Religion Together: semua pemain telah tiba di Katedral.';
+   refresh();onlineBroadcastState();
+  })();
+ }
+ else if(id==='rent'){p.freeRent=true;consumeSkill(p,id);log(`${p.name} mengaktifkan Rent Immunity untuk sewa berikutnya.`)}
  else if(id==='salary'){p.doubleStart=true;consumeSkill(p,id);log(`${p.name} mengaktifkan Double Salary. START berikutnya memberi 🪙 GP 400.`)}
  else if(id==='invade'){let i=parseSkillSpaceTarget(target),owner=i===null?null:players.find(x=>x!==p&&x.props.includes(i));if(!owner){document.getElementById('notice').textContent='Pilih wilayah lawan yang valid.';return}consumeSkill(p,id);if(!consumeTargetWard(owner,p,`Invasion yang menargetkan wilayah ${spaces[i][0]}`)){owner.props=owner.props.filter(x=>x!==i);p.props.push(i);log(`${p.name} menggunakan Invasion dan merebut ${spaces[i][0]} dari ${owner.name}!`)}}
  else if(id==='expand'){let i=parseSkillSpaceTarget(target);if(i===null||!['property','rail','utility'].includes(spaces[i]?.[1])||players.some(x=>x.props.includes(i))){document.getElementById('notice').textContent='Pilih wilayah kosong.';return}p.props.push(i);consumeSkill(p,id);log(`${p.name} menggunakan Expansion Permit untuk menguasai ${spaces[i][0]} secara gratis.`)}
@@ -2700,7 +2806,7 @@ function onlineInit(){
   }
   if(Array.isArray(state.history))applyOnlineHistory(state.history);
   onlineApplyingState=true;
-  players=state.players;turn=state.turn??turn;worldEventId=state.worldEventId??null;worldTurnCounter=Number(state.worldTurnCounter)||0;renderWorldEvent();rolled=!!state.rolled;rollingInProgress=!!state.rollingInProgress;game=!!state.game;
+  players=state.players;glyphWards=state.glyphWards||{};turn=state.turn??turn;worldEventId=state.worldEventId??null;worldTurnCounter=Number(state.worldTurnCounter)||0;renderWorldEvent();rolled=!!state.rolled;rollingInProgress=!!state.rollingInProgress;game=!!state.game;
   pendingBuy=state.pendingBuy??-1;dieA=state.dieA??dieA;dieB=state.dieB??dieB;
   pendingBoardCard=state.pendingBoardCard||null;
   if(pendingBoardCard){
@@ -2938,7 +3044,7 @@ function onlineRequest(command,extra={}){
 }
 function onlineBroadcastState(){
  if(!onlineRoom||!onlineIsHost||onlineApplyingState||!onlineSocket?.connected||!game)return;
- onlineSocket.emit('host-state',{roomCode:onlineRoom,state:{players,turn,worldEventId,worldTurnCounter,rolled,rollingInProgress,game,pendingBuy,dieA,dieB,pendingBoardCard,pendingPortalMove,pendingPortalAction,pendingFactionAction,pendingTradeOffer,pendingTradeRequest,notice:document.getElementById('notice')?.textContent||'',turnActions,history:(window.__141History||[])}});
+ onlineSocket.emit('host-state',{roomCode:onlineRoom,state:{players,turn,worldEventId,worldTurnCounter,rolled,rollingInProgress,game,glyphWards,pendingBuy,dieA,dieB,pendingBoardCard,pendingPortalMove,pendingPortalAction,pendingFactionAction,pendingTradeOffer,pendingTradeRequest,notice:document.getElementById('notice')?.textContent||'',turnActions,history:(window.__141History||[])}});
 }
 
 onlineInit();

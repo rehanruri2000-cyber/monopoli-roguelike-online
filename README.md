@@ -718,3 +718,16 @@ Catatan: pemeriksaan yang dilakukan mencakup validasi sintaks JavaScript fronten
 - Trade offer recipient matching now checks both stable room player ID and player index, preventing missed popups when a replicated player ID is temporarily unavailable.
 - Guest clients reopen the incoming trade offer modal after applying the Host state snapshot.
 - Pending offers are kept visible across state refreshes and restored sessions.
+
+
+## V97 – Additional World Events
+- Added Era Peperangan, Era Pemancingan, Era Pembangunan, Era Panen Padi, Era Kiamat Shubnigurath, Era Anomalus, and Era Kekeringan.
+- Integrated their effects into invasion pricing/rewards, Chance draws, rent, upgrade costs, START passage, and landing resolution.
+
+
+## V98 — Additional Skill Cards
+- **Action Dash (Aktif):** sebelum roll, jaminan hasil dadu total 12 pada lemparan berikutnya.
+- **Ultimatum Denator (Aktif):** bayar GP 50 untuk menghancurkan 2 kartu Skill acak milik pemain pilihan (target harus memiliki minimal 2 kartu).
+- **Glyph of Warding (Aktif):** tandai wilayah tempat token berdiri; pemain lain yang berhenti di sana kehilangan 30% uang tunainya kepada pemasang Glyph. Glyph hilang setelah terpicu. Penanda `Glyph by <nama>` tampil di petak dan detail wilayah.
+- **Religion Together (Aktif):** semua pemain berjalan menuju Katedral. Bonus START dan bonus melewati Shushina Council tetap dihitung selama perjalanan.
+- Sinkronisasi Host/Guest mencakup status Glyph of Warding.
